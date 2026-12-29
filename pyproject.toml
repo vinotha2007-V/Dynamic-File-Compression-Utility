@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dfc"
+version = "1.0.0"
+description = "Dynamic File Compression Utility — adaptive, streaming, multi-codec compression with manifests and verification"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Devin" }]
+dependencies = [
+    "click>=8.0",
+    "zstandard>=0.22",
+    "brotli>=1.1",
+    "flask>=3.0",
+]
+
+[project.optional-dependencies]
+web = ["flask>=3.0"]
+test = ["pytest>=7.0"]
+
+[project.scripts]
+dfc = "dfc.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["dfc*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

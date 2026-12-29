@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dfc — Dynamic File Compression Utility</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">dfc</span>
+    <div>
+      <h1>Dynamic File Compression Utility</h1>
+      <p class="tagline">gzip · bz2 · lzma/xz · zstandard · brotli — adaptive, verified, streaming</p>
+    </div>
+  </div>
+  <nav class="tabs">
+    <button class="tab active" data-tab="compress">Compress</button>
+    <button class="tab" data-tab="decompress">Decompress</button>
+    <button class="tab" data-tab="verify">Verify</button>
+    <button class="tab" data-tab="analytics">Analytics</button>
+    <button class="tab" data-tab="history">History</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ============ COMPRESS ============ -->
+  <section id="tab-compress" class="panel active">
+    <div class="grid-2">
+      <div class="card">
+        <h2>Upload file</h2>
+        <div id="dropzone" class="dropzone">
+          <p>Drag &amp; drop a file here, or</p>
+          <label class="btn">Browse<input id="file-input" type="file" hidden></label>
+          <p id="file-name" class="file-name"></p>
+        </div>
+        <div class="opts">
+          <label>Codec
+            <select id="codec-select">
+              <option value="auto" selected>auto (recommended)</option>
+              <option value="gzip">gzip</option>
+              <option value="bz2">bz2</option>
+              <option value="lzma">lzma / xz</option>
+              <option value="zstd">zstandard</option>
+              <option value="brotli">brotli</option>
+            </select>
+          </label>
+          <label>Mode
+            <select id="mode-select">
+              <option value="auto" selected>auto</option>
+              <option value="fast">fast</option>
+              <option value="balanced">balanced</option>
+              <option value="max">max</option>
+            </select>
+          </label>
+        </div>
+        <label class="dict">Dictionary (optional, zstd only)
+          <input id="dict-input" type="file">
+        </label>
+        <button id="compress-btn" class="btn primary" disabled>Compress</button>
+        <div id="compress-progress" class="progress-wrap hidden">
+          <div class="progress-bar"><div id="compress-bar"></div></div>
+          <span id="compress-pct">0%</span>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Result</h2>
+        <div id="compress-result" class="result empty">Run a compression to see metrics.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DECOMPRESS ============ -->
+  <section id="tab-decompress" class="panel">
+    <div class="grid-2">
+      <div class="card">
+        <h2>Upload compressed file</h2>
+        <div id="dropzone-dec" class="dropzone">
+          <p>Drag &amp; drop a .gz / .bz2 / .xz / .zst / .br file</p>
+          <label class="btn">Browse<input id="file-input-dec" type="file" hidden></label>
+          <p id="file-name-dec" class="file-name"></p>
+        </div>
+        <label class="dict">Dictionary (optional)
+          <input id="dict-input-dec" type="file">
+        </label>
+        <label class="dict">Manifest .dfc.json (optional)
+          <input id="man-input-dec" type="file">
+        </label>
+        <button id="decompress-btn" class="btn primary" disabled>Decompress</button>
+        <div id="dec-progress" class="progress-wrap hidden">
+          <div class="progress-bar"><div id="dec-bar"></div></div>
+          <span id="dec-pct">0%</span>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Result</h2>
+        <div id="dec-result" class="result empty">Run a decompression to see output.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ VERIFY ============ -->
+  <section id="tab-verify" class="panel">
+    <div class="card">
+      <h2>Verify integrity</h2>
+      <p class="hint">Upload a compressed file (and optionally its <code>.dfc.json</code> manifest) to re-check SHA-256 checksums and perform a full decompress-and-hash round-trip.</p>
+      <div class="grid-2">
+        <div>
+          <div id="dropzone-ver" class="dropzone">
+            <p>Compressed file</p>
+            <label class="btn">Browse<input id="file-input-ver" type="file" hidden></label>
+            <p id="file-name-ver" class="file-name"></p>
+          </div>
+        </div>
+        <div>
+          <div class="dropzone">
+            <p>Manifest (optional)</p>
+            <label class="btn">Browse<input id="file-input-verman" type="file" hidden></label>
+            <p id="file-name-verman" class="file-name"></p>
+          </div>
+        </div>
+      </div>
+      <button id="verify-btn" class="btn primary" disabled>Verify</button>
+      <div id="ver-progress" class="progress-wrap hidden">
+        <div class="progress-bar"><div id="ver-bar"></div></div>
+        <span id="ver-pct">0%</span>
+      </div>
+      <div id="verify-result" class="result empty" style="margin-top:1rem"></div>
+    </div>
+  </section>
+
+  <!-- ============ ANALYTICS ============ -->
+  <section id="tab-analytics" class="panel">
+    <div class="grid-2">
+      <div class="card">
+        <h2>Codec performance — your history</h2>
+        <p class="hint">Aggregated from real compressions performed through this dashboard.</p>
+        <canvas id="chart-ratio" height="220"></canvas>
+        <canvas id="chart-time" height="220"></canvas>
+        <div id="stats-empty" class="empty">No compression history yet.</div>
+      </div>
+      <div class="card">
+        <h2>Synthetic benchmark</h2>
+        <p class="hint">Runs <code>dfc.benchmark</code> on seeded synthetic data — results are labeled synthetic and are not measurements of your files.</p>
+        <div class="opts">
+          <label>Size (MB)<input id="bench-size" type="number" value="2" min="0.5" max="16" step="0.5"></label>
+          <label>Iterations<input id="bench-iter" type="number" value="1" min="1" max="3"></label>
+        </div>
+        <button id="bench-btn" class="btn primary">Run benchmark</button>
+        <div id="bench-progress" class="progress-wrap hidden">
+          <div class="progress-bar"><div id="bench-bar"></div></div>
+          <span id="bench-pct">0%</span>
+        </div>
+        <div id="bench-result" class="result empty"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ HISTORY ============ -->
+  <section id="tab-history" class="panel">
+    <div class="card">
+      <h2>Compression history</h2>
+      <div class="table-wrap">
+      <table id="history-table" class="table">
+        <thead><tr>
+          <th>Time</th><th>Kind</th><th>File</th><th>Codec</th><th>Mode</th>
+          <th>Original</th><th>Compressed</th><th>Ratio</th><th>Time</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+      </div>
+      <p id="history-empty" class="empty">No records yet.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <span>dfc v1.0.0 — streaming · verified · safe</span>
+</footer>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
